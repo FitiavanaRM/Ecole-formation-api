@@ -21,3 +21,13 @@ export const students = [
   { name: "Tiana Razafy", email: "tiana.razafy@etu.mg", phone: "+261340000003" },
   { name: "Hery Andrian", email: "hery.andrian@etu.mg", phone: "+261340000004" },
 ];
+
+// 6 inscriptions
+export const enrollments = [
+  { student_id: 1, course_id: 1, status: "active", payment_status: "paid" },
+  { student_id: 1, course_id: 2, status: "pending", payment_status: "unpaid" },
+  { student_id: 2, course_id: 1, status: "pending", payment_status: "unpaid" },
+  { student_id: 2, course_id: 3, status: "completed", payment_status: "paid" },
+  { student_id: 3, course_id: 2, status: "active", payment_status: "paid" },
+  { student_id: 4, course_id: 4, status: "pending", payment_status: "unpaid" },
+];
