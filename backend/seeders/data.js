@@ -13,3 +13,11 @@ export const courses = [
   { title: "Modélisation de données", price: 45000, duration_hours: 15, instructor_id: 2 },
   { title: "Introduction à l'IA", price: 90000, duration_hours: 40, instructor_id: 3 },
 ];
+
+// Ajout des étudiants
+export const students = [
+  { name: "Andry Rasoa", email: "andry.rasoa@etu.mg", phone: "+261340000001" },
+  { name: "Miora Rabary", email: "miora.rabary@etu.mg", phone: "+261340000002" },
+  { name: "Tiana Razafy", email: "tiana.razafy@etu.mg", phone: "+261340000003" },
+  { name: "Hery Andrian", email: "hery.andrian@etu.mg", phone: "+261340000004" },
+];
