@@ -31,3 +31,10 @@ export const enrollments = [
   { student_id: 3, course_id: 2, status: "active", payment_status: "paid" },
   { student_id: 4, course_id: 4, status: "pending", payment_status: "unpaid" },
 ];
+
+// Compte de test pour se connecter à l'API
+export const testUser = {
+  name: "Administrateur",
+  email: "admin@ecole.mg",
+  password: "Password123!",
+};
