@@ -50,3 +50,72 @@ export async function createStudent(req, res, next) {
     next(error);
   }
 }
+
+// GET /api/v1/students/:id : détails + inscriptions (avec le cours de chacune)
+export async function getStudent(req, res, next) {
+  try {
+    const student = await Student.findByPk(req.params.id, {
+      include: [
+        {
+          model: Enrollment,
+          as: "enrollments",
+          include: [{ model: Course, as: "course", attributes: ["id", "title", "price"] }],
+        },
+      ],
+    });
+
+    if (!student) {
+      return sendError(res, 404, "Étudiant introuvable");
+    }
+
+    return sendSuccess(res, student, "Détails de l'étudiant");
+  } catch (error) {
+    next(error);
+  }
+}
+
+// PUT /api/v1/students/:id
+export async function updateStudent(req, res, next) {
+  try {
+    const student = await Student.findByPk(req.params.id);
+    if (!student) {
+      return sendError(res, 404, "Étudiant introuvable");
+    }
+
+    // On ne garde que les champs réellement envoyés
+    const champs = {};
+    for (const cle of ["name", "email", "phone"]) {
+      if (req.body[cle] !== undefined) champs[cle] = req.body[cle];
+    }
+
+    // Si l'email change, il ne doit pas déjà appartenir à quelqu'un d'autre
+    if (champs.email && champs.email !== student.email) {
+      const autre = await Student.findOne({ where: { email: champs.email } });
+      if (autre) {
+        return sendError(res, 422, "Validation échouée", {
+          email: ["Cet email est déjà utilisé"],
+        });
+      }
+    }
+
+    await student.update(champs);
+    return sendSuccess(res, student, "Étudiant modifié avec succès");
+  } catch (error) {
+    next(error);
+  }
+}
+
+// DELETE /api/v1/students/:id
+export async function deleteStudent(req, res, next) {
+  try {
+    const student = await Student.findByPk(req.params.id);
+    if (!student) {
+      return sendError(res, 404, "Étudiant introuvable");
+    }
+
+    await student.destroy();
+    return sendNoContent(res);
+  } catch (error) {
+    next(error);
+  }
+}
