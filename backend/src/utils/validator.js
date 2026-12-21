@@ -12,3 +12,24 @@ const regles = {
   integer: (v) => (isNumber(v) && Number.isInteger(Number(v))) || "Ce champ doit être un entier",
   positive: (v) => (isNumber(v) && Number(v) > 0) || "Ce champ doit être supérieur à 0",
 };
+
+// Retourne un objet d'erreurs, vide si tout est correct
+export function validate(data, rules) {
+  const errors = {};
+  for (const champ of Object.keys(rules)) {
+    const valeur = data[champ];
+    const listeRegles = rules[champ];
+
+    // Un champ non obligatoire et vide est simplement ignoré
+    if (!listeRegles.includes("required") && isEmpty(valeur)) continue;
+    for (const nomRegle of listeRegles) {
+      const resultat = regles[nomRegle](valeur);
+      if (resultat !== true) {
+        errors[champ] = [resultat];
+        break;
+      }
+    }
+  }
+
+  return errors;
+}
