@@ -1,7 +1,5 @@
 import express from "express";
 import routes from "./routes/index.js";
-import { authenticate } from "./middlewares/auth.js";
-import { sendSuccess } from "./utils/response.js";
 import { notFound, errorHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
@@ -17,11 +15,7 @@ app.get("/", (req, res) => {
 // Toutes les routes de l'API commencent par /api/v1
 app.use("/api/v1", routes);
 
-// sert uniquement à tester le middleware
-app.get("/api/v1/test-protege", authenticate, (req, res) => {
-  sendSuccess(res, req.user, "Accès autorisé");
-});
-
+// Ces deux lignes doivent rester en DERNIER
 app.use(notFound);
 app.use(errorHandler);
 
