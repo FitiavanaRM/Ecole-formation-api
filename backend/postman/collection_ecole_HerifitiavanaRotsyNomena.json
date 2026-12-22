@@ -1,0 +1,248 @@
+{
+  "info": {
+    "_postman_id": "ecole-formation-api-exam-2027",
+    "name": "Examen — École de Formation — Herifitiavana Rotsy Nomena",
+    "description": "Collection complète pour tester l'API REST de gestion d'une école de formation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" },
+    { "key": "student_id", "value": "1" },
+    { "key": "course_id", "value": "1" },
+    { "key": "enrollment_id", "value": "3" }
+  ],
+  "item": [
+    {
+      "name": "Authentification",
+      "item": [
+        {
+          "name": "Connexion administrateur",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@ecole.mg\",\n  \"password\": \"Password123!\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api", "v1", "auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Code HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Token JWT récupéré automatiquement\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.data.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.environment.set(\"token\", json.data.token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Instructors",
+      "item": [
+        {
+          "name": "Lister les formateurs",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/v1/instructors", "host": ["{{base_url}}"], "path": ["api", "v1", "instructors"] }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Liste avec succès\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.data.length).to.eql(3); });"] } }]
+        },
+        {
+          "name": "Créer un formateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Formateur Postman\",\n  \"email\": \"postman.formateur@ecole.mg\",\n  \"specialty\": \"Automatisation\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{base_url}}/api/v1/instructors", "host": ["{{base_url}}"], "path": ["api", "v1", "instructors"] }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 201\", function () { pm.response.to.have.status(201); });", "pm.test(\"Formateur créé\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.data.id).to.be.a(\"number\"); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Students",
+      "item": [
+        {
+          "name": "Lister les étudiants sans token",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/v1/students", "host": ["{{base_url}}"], "path": ["api", "v1", "students"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 401\", function () { pm.response.to.have.status(401); });", "pm.test(\"Succès faux\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(false); });"] } }]
+        },
+        {
+          "name": "Lister les étudiants",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/students", "host": ["{{base_url}}"], "path": ["api", "v1", "students"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Liste paginée\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.meta.total).to.be.a(\"number\"); });"] } }]
+        },
+        {
+          "name": "Créer un étudiant",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Étudiant Postman\",\n  \"email\": \"postman.etu@ecole.mg\",\n  \"phone\": \"+261340000099\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{base_url}}/api/v1/students", "host": ["{{base_url}}"], "path": ["api", "v1", "students"] }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 201\", function () { pm.response.to.have.status(201); });", "pm.test(\"Identifiant étudiant enregistré\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.environment.set(\"student_id\", json.data.id); });"] } }]
+        },
+        {
+          "name": "Voir un étudiant",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/students/{{student_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "students", "{{student_id}}"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Données étudiant présentes\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.data.enrollments).to.be.an(\"array\"); });"] } }]
+        },
+        {
+          "name": "Modifier un étudiant",
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"phone\": \"+261349999999\"\n}", "options": { "raw": { "language": "json" } } }, "url": { "raw": "{{base_url}}/api/v1/students/{{student_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "students", "{{student_id}}"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Téléphone modifié\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.data.phone).to.eql(\"+261349999999\"); });"] } }]
+        },
+        {
+          "name": "Étudiant inexistant",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/students/999", "host": ["{{base_url}}"], "path": ["api", "v1", "students", "999"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 404\", function () { pm.response.to.have.status(404); });", "pm.test(\"Erreur retournée\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(false); });"] } }]
+        },
+        {
+          "name": "Supprimer un étudiant",
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/students/{{student_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "students", "{{student_id}}"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 204\", function () { pm.response.to.have.status(204); });", "pm.test(\"Corps vide après suppression\", function () { pm.expect(pm.response.text()).to.eql(\"\"); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Courses",
+      "item": [
+        {
+          "name": "Lister les cours",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/v1/courses?page=1&per_page=15", "host": ["{{base_url}}"], "path": ["api", "v1", "courses"], "query": [{ "key": "page", "value": "1" }, { "key": "per_page", "value": "15" }] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Liste paginée\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.meta.total).to.be.a(\"number\"); });"] } }]
+        },
+        {
+          "name": "Créer un cours",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Cours Postman\",\n  \"description\": \"Cours créé depuis Postman\",\n  \"price\": 55000,\n  \"duration_hours\": 12,\n  \"instructor_id\": 1\n}", "options": { "raw": { "language": "json" } } }, "url": { "raw": "{{base_url}}/api/v1/courses", "host": ["{{base_url}}"], "path": ["api", "v1", "courses"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 201\", function () { pm.response.to.have.status(201); });", "pm.test(\"Identifiant cours enregistré\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.environment.set(\"course_id\", json.data.id); });"] } }]
+        },
+        {
+          "name": "Voir un cours",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/v1/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "courses", "{{course_id}}"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Formateur inclus\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.data.instructor).to.be.an(\"object\"); });"] } }]
+        },
+        {
+          "name": "Modifier un cours",
+          "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"price\": 85000\n}", "options": { "raw": { "language": "json" } } }, "url": { "raw": "{{base_url}}/api/v1/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "courses", "{{course_id}}"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Prix modifié\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(Number(json.data.price)).to.eql(85000); });"] } }]
+        },
+        {
+          "name": "Cours inexistant",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/v1/courses/999", "host": ["{{base_url}}"], "path": ["api", "v1", "courses", "999"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 404\", function () { pm.response.to.have.status(404); });", "pm.test(\"Erreur cours\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(false); });"] } }]
+        },
+        {
+          "name": "Supprimer un cours",
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "courses", "{{course_id}}"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP attendu\", function () { pm.expect([204, 409]).to.include(pm.response.code); });", "pm.test(\"Suppression réussie ou conflit explicite\", function () { if (pm.response.code === 204) { pm.expect(pm.response.text()).to.eql(\"\"); } else { const json = pm.response.json(); pm.expect(json.success).to.eql(false); pm.expect(json.message).to.be.a(\"string\"); } });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Enrollments",
+      "item": [
+        {
+          "name": "Lister les inscriptions",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/enrollments", "host": ["{{base_url}}"], "path": ["api", "v1", "enrollments"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });", "pm.test(\"Inscriptions avec pagination\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.meta.total).to.be.a(\"number\"); });"] } }]
+        },
+        {
+          "name": "Créer une inscription",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"student_id\": {{student_id}},\n  \"course_id\": 5\n}", "options": { "raw": { "language": "json" } } }, "url": { "raw": "{{base_url}}/api/v1/enrollments", "host": ["{{base_url}}"], "path": ["api", "v1", "enrollments"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP attendu\", function () { pm.expect([201, 409]).to.include(pm.response.code); });", "pm.test(\"Réponse inscription\", function () { const json = pm.response.json(); pm.expect(json).to.have.property(\"success\"); if (pm.response.code === 201) pm.environment.set(\"enrollment_id\", json.data.id); });"] } }]
+        },
+        {
+          "name": "Inscription en double",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"student_id\": 1,\n  \"course_id\": 1\n}", "options": { "raw": { "language": "json" } } }, "url": { "raw": "{{base_url}}/api/v1/enrollments", "host": ["{{base_url}}"], "path": ["api", "v1", "enrollments"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 409\", function () { pm.response.to.have.status(409); });", "pm.test(\"Message de doublon\", function () { const json = pm.response.json(); pm.expect(json.message).to.eql(\"Cet étudiant est déjà inscrit à ce cours\"); });"] } }]
+        },
+        {
+          "name": "Terminer une inscription",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/enrollments/{{enrollment_id}}/complete", "host": ["{{base_url}}"], "path": ["api", "v1", "enrollments", "{{enrollment_id}}", "complete"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP attendu\", function () { pm.expect([200, 404]).to.include(pm.response.code); });", "pm.test(\"Réponse présente\", function () { const json = pm.response.json(); pm.expect(json).to.have.property(\"success\"); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "IA",
+      "item": [
+        {
+          "name": "Récupérer une description",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/api/v1/courses/{{course_id}}/description", "host": ["{{base_url}}"], "path": ["api", "v1", "courses", "{{course_id}}", "description"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 200 ou 404\", function () { pm.expect([200, 404]).to.include(pm.response.code); });", "pm.test(\"Champ description ou erreur\", function () { const json = pm.response.json(); pm.expect(json).to.have.property(\"success\"); });"] } }]
+        },
+        {
+          "name": "Générer une description",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{base_url}}/api/v1/courses/{{course_id}}/generate-description", "host": ["{{base_url}}"], "path": ["api", "v1", "courses", "{{course_id}}", "generate-description"] } },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP attendu\", function () { pm.expect([200, 404, 503]).to.include(pm.response.code); });", "pm.test(\"Réponse IA ou erreur explicite\", function () { const json = pm.response.json(); pm.expect(json).to.have.property(\"success\"); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "Paiement avec signature valide",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = \"secret_examen_2027\";",
+                  "const payload = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const signature = \"sha256=\" + CryptoJS.HmacSHA256(payload, secret).toString();",
+                  "pm.request.headers.upsert({ key: \"X-Webhook-Signature\", value: signature });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Code HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Paiement reçu\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(true); pm.expect(json.received).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"event\": \"payment.succeeded\",\n  \"data\": {\n    \"enrollment_id\": {{enrollment_id}},\n    \"amount\": 5000,\n    \"currency\": \"eur\",\n    \"paid_at\": \"2026-12-15T10:00:00Z\"\n  }\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{base_url}}/api/v1/webhooks/payment", "host": ["{{base_url}}"], "path": ["api", "v1", "webhooks", "payment"] }
+          }
+        },
+        {
+          "name": "Paiement sans signature",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"event\": \"payment.succeeded\",\n  \"data\": {\n    \"enrollment_id\": {{enrollment_id}},\n    \"amount\": 5000,\n    \"currency\": \"eur\",\n    \"paid_at\": \"2026-12-15T10:00:00Z\"\n  }\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{base_url}}/api/v1/webhooks/payment", "host": ["{{base_url}}"], "path": ["api", "v1", "webhooks", "payment"] }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Code HTTP 401\", function () { pm.response.to.have.status(401); });", "pm.test(\"Signature invalide\", function () { const json = pm.response.json(); pm.expect(json.success).to.eql(false); pm.expect(json.message).to.eql(\"Signature invalide\"); });"] } }]
+        }
+      ]
+    }
+  ]
+}

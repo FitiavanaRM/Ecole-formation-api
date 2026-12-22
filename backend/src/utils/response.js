@@ -10,8 +10,8 @@ export function sendCreated(res, data, message = "Ressource créée avec succès
 }
 
 // Liste paginée
-export function sendPaginated(res, data, meta) {
-  return res.status(200).json({ success: true, data, meta });
+export function sendPaginated(res, data, meta, message = "Liste récupérée avec succès") {
+  return res.status(200).json({ success: true, data, message, meta });
 }
 
 // Suppression réussie
