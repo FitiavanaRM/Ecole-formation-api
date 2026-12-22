@@ -193,6 +193,30 @@ const swaggerDefinition = {
         responses: { 204: { description: "Cours supprimé" }, 404: { description: "Cours introuvable" }, 409: { description: "Cours ayant des inscriptions actives" } },
       },
     },
+    "/api/v1/courses/{id}/generate-description": {
+      post: {
+        tags: ["Courses"],
+        summary: "Générer la description IA d'un cours",
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "Description existante ou générée" },
+          404: { description: "Cours introuvable" },
+          503: { description: "Configuration IA manquante ou fournisseur indisponible" },
+        },
+      },
+    },
+    "/api/v1/courses/{id}/description": {
+      get: {
+        tags: ["Courses"],
+        summary: "Récupérer la description enregistrée d'un cours",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          200: { description: "Description disponible ou non disponible" },
+          404: { description: "Cours introuvable" },
+        },
+      },
+    },
     "/api/v1/enrollments": {
       get: {
         tags: ["Enrollments"],

@@ -1,15 +1,61 @@
 import "dotenv/config";
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import app from "../src/app.js";
 import sequelize from "../src/config/database.js";
 
 let server;
 let baseUrl;
 let token;
+let mockAiServer;
+let mockAiCalls = 0;
+let mockAiBaseUrl;
+let ancienneBaseUrl;
+let ancienneCle;
+let ancienModele;
 
 // Démarre l'API sur un port libre choisi automatiquement
 before(async () => {
+  mockAiServer = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (part) => {
+      body += part;
+    });
+    req.on("end", () => {
+      if (req.url === "/v1/chat/completions") {
+        mockAiCalls += 1;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: "Découvrez ce cours complet et pratique. Progressez à votre rythme avec un formateur expert.",
+              },
+            },
+          ],
+        }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+  });
+
+  await new Promise((resolve) => {
+    mockAiServer.listen(0, "127.0.0.1", resolve);
+  });
+
+  ancienneCle = process.env.OPENAI_API_KEY;
+  ancienneBaseUrl = process.env.OPENAI_BASE_URL;
+  ancienModele = process.env.OPENAI_MODEL;
+  const mockPort = mockAiServer.address().port;
+  process.env.OPENAI_API_KEY = "cle-test-sans-service-reel";
+  mockAiBaseUrl = `http://127.0.0.1:${mockPort}/v1`;
+  process.env.OPENAI_BASE_URL = mockAiBaseUrl;
+  process.env.OPENAI_MODEL = "modele-test";
+
   await new Promise((resolve) => {
     server = app.listen(0, resolve);
   });
@@ -20,6 +66,13 @@ before(async () => {
 after(async () => {
   server.closeAllConnections();
   server.close();
+  await new Promise((resolve) => mockAiServer.close(resolve));
+  if (ancienneCle === undefined) delete process.env.OPENAI_API_KEY;
+  else process.env.OPENAI_API_KEY = ancienneCle;
+  if (ancienneBaseUrl === undefined) delete process.env.OPENAI_BASE_URL;
+  else process.env.OPENAI_BASE_URL = ancienneBaseUrl;
+  if (ancienModele === undefined) delete process.env.OPENAI_MODEL;
+  else process.env.OPENAI_MODEL = ancienModele;
   await sequelize.close();
 });
 
@@ -384,4 +437,67 @@ test("Documentation -> schémas obligatoires présents", async () => {
   assert.ok(spec.components.schemas.Instructor);
   assert.ok(spec.components.schemas.Enrollment);
   assert.ok(spec.components.schemas.ErrorResponse);
+});
+
+// ---------- Intelligence artificielle ----------
+test("Génération description cours 999 -> 404", async () => {
+  const { status } = await appeler("POST", "/courses/999/generate-description");
+  assert.equal(status, 404);
+});
+
+test("Récupération description cours 999 -> 404", async () => {
+  const { status } = await appeler("GET", "/courses/999/description", null, false);
+  assert.equal(status, 404);
+});
+
+test("Cours 1 -> description enregistrée puis retournée", async () => {
+  const modification = await appeler("PUT", "/courses/1", {
+    description: "Une description déjà enregistrée.",
+  });
+  assert.equal(modification.status, 200);
+
+  mockAiCalls = 0;
+  const generation = await appeler("POST", "/courses/1/generate-description");
+  assert.equal(generation.status, 200);
+  assert.equal(generation.body.data.description, "Une description déjà enregistrée.");
+  assert.equal(mockAiCalls, 0);
+
+  const recuperation = await appeler("GET", "/courses/1/description", null, false);
+  assert.equal(recuperation.status, 200);
+  assert.equal(recuperation.body.data.description, "Une description déjà enregistrée.");
+});
+
+test("Cours 2 sans description -> génération simulée enregistrée", async () => {
+  const { status, body } = await appeler("POST", "/courses/2/generate-description");
+  assert.equal(status, 200);
+  assert.ok(body.data.description);
+
+  const recuperation = await appeler("GET", "/courses/2/description", null, false);
+  assert.equal(recuperation.status, 200);
+  assert.equal(recuperation.body.data.description, body.data.description);
+});
+
+test("Fournisseur IA indisponible -> 503", async () => {
+  process.env.OPENAI_BASE_URL = "http://127.0.0.1:1/v1";
+
+  const { status, body } = await appeler("POST", "/courses/3/generate-description");
+  assert.equal(status, 503);
+  assert.equal(body.message, "Fournisseur IA indisponible");
+
+  process.env.OPENAI_BASE_URL = mockAiBaseUrl;
+});
+
+test("Cours sans description -> réponse explicite", async () => {
+  const { status, body } = await appeler("GET", "/courses/4/description", null, false);
+  assert.equal(status, 200);
+  assert.equal(body.data.available, false);
+  assert.equal(body.data.description, null);
+  assert.equal(body.message, "Description non disponible");
+});
+
+test("Documentation -> endpoints IA présents", async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/api/docs/openapi.json`);
+  const spec = await res.json();
+  assert.ok(spec.paths["/api/v1/courses/{id}/generate-description"]);
+  assert.ok(spec.paths["/api/v1/courses/{id}/description"]);
 });
