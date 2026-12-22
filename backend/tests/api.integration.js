@@ -152,3 +152,191 @@ test("DELETE students/4 -> 204 sans corps, puis 404", async () => {
   const verification = await appeler("GET", "/students/4");
   assert.equal(verification.status, 404);
 });
+
+// ---------- Courses ----------
+test("Liste publique des courses -> 200, 5 cours", async () => {
+  const { status, body } = await appeler("GET", "/courses", null, false);
+  assert.equal(status, 200);
+  assert.equal(body.data.length, 5);
+  assert.equal(body.meta.total, 5);
+  assert.ok(body.data[0].instructor.name);
+});
+
+test("Filtre courses par formateur 2 -> 2 cours", async () => {
+  const { status, body } = await appeler("GET", "/courses?instructor_id=2", null, false);
+  assert.equal(status, 200);
+  assert.equal(body.data.length, 2);
+});
+
+test("Tri courses prix croissant -> premier prix 45000", async () => {
+  const { body } = await appeler("GET", "/courses?sort=price&direction=asc", null, false);
+  assert.equal(Number(body.data[0].price), 45000);
+});
+
+test("Tri courses prix décroissant -> premier prix 90000", async () => {
+  const { body } = await appeler("GET", "/courses?sort=price&direction=desc", null, false);
+  assert.equal(Number(body.data[0].price), 90000);
+});
+
+test("Pagination courses per_page=2 -> 2 cours, 3 pages", async () => {
+  const { body } = await appeler("GET", "/courses?page=1&per_page=2", null, false);
+  assert.equal(body.data.length, 2);
+  assert.equal(body.meta.last_page, 3);
+});
+
+test("GET course/1 -> formateur et nombre d'inscriptions", async () => {
+  const { status, body } = await appeler("GET", "/courses/1", null, false);
+  assert.equal(status, 200);
+  assert.equal(body.data.instructor.name, "Rakoto Jean");
+  assert.equal(body.data.enrollments_count, 2);
+});
+
+test("GET course/999 -> 404", async () => {
+  const { status } = await appeler("GET", "/courses/999", null, false);
+  assert.equal(status, 404);
+});
+
+test("POST course sans token -> 401", async () => {
+  const { status } = await appeler("POST", "/courses", {
+    title: "Cours interdit",
+    price: 50000,
+    duration_hours: 10,
+    instructor_id: 1,
+  }, false);
+  assert.equal(status, 401);
+});
+
+test("POST course valide -> 201", async () => {
+  const { status, body } = await appeler("POST", "/courses", {
+    title: "Cours Test",
+    description: "Description test",
+    price: 55000,
+    duration_hours: 12,
+    instructor_id: 1,
+  });
+  assert.equal(status, 201);
+  assert.ok(body.data.id);
+});
+
+test("POST course invalide -> 422", async () => {
+  const { status, body } = await appeler("POST", "/courses", {
+    title: "Cours invalide",
+    price: -5,
+    duration_hours: 10,
+  });
+  assert.equal(status, 422);
+  assert.ok(body.errors.price && body.errors.instructor_id);
+});
+
+test("POST course avec formateur 999 -> 422", async () => {
+  const { status, body } = await appeler("POST", "/courses", {
+    title: "Cours inexistant",
+    price: 50000,
+    duration_hours: 10,
+    instructor_id: 999,
+  });
+  assert.equal(status, 422);
+  assert.ok(body.errors.instructor_id);
+});
+
+test("PUT course/2 -> modifie le prix seulement", async () => {
+  const { status, body } = await appeler("PUT", "/courses/2", { price: 85000 });
+  assert.equal(status, 200);
+  assert.equal(Number(body.data.price), 85000);
+  assert.equal(body.data.title, "API REST avec Node.js");
+});
+
+test("DELETE course/1 avec inscriptions actives -> 409", async () => {
+  const { status, body } = await appeler("DELETE", "/courses/1");
+  assert.equal(status, 409);
+  assert.ok(body.message.includes("1"));
+});
+
+test("DELETE course/5 sans inscription -> 204", async () => {
+  const { status, body } = await appeler("DELETE", "/courses/5");
+  assert.equal(status, 204);
+  assert.equal(body, null);
+});
+
+// ---------- Enrollments ----------
+test("GET enrollments sans token -> 401", async () => {
+  const { status } = await appeler("GET", "/enrollments", null, false);
+  assert.equal(status, 401);
+});
+
+test("GET enrollments avec token -> 200 et 5 inscriptions", async () => {
+  const { status, body } = await appeler("GET", "/enrollments");
+  assert.equal(status, 200);
+  assert.equal(body.meta.total, 5);
+});
+
+test("Filtre enrollments status=active -> 2 actifs", async () => {
+  const { status, body } = await appeler("GET", "/enrollments?status=active");
+  assert.equal(status, 200);
+  assert.equal(body.data.length, 2);
+  assert.ok(body.data.every((item) => item.status === "active"));
+});
+
+test("Filtre enrollments payment_status=unpaid -> 2 impayées", async () => {
+  const { status, body } = await appeler("GET", "/enrollments?payment_status=unpaid");
+  assert.equal(status, 200);
+  assert.equal(body.data.length, 2);
+});
+
+test("Filtre enrollments status invalide -> 422", async () => {
+  const { status, body } = await appeler("GET", "/enrollments?status=invalide");
+  assert.equal(status, 422);
+  assert.ok(body.errors.status);
+});
+
+test("POST enrollment student 3 course 3 -> 201 pending unpaid", async () => {
+  const { status, body } = await appeler("POST", "/enrollments", {
+    student_id: 3,
+    course_id: 3,
+  });
+  assert.equal(status, 201);
+  assert.equal(body.data.status, "pending");
+  assert.equal(body.data.payment_status, "unpaid");
+});
+
+test("POST enrollment en double -> 409", async () => {
+  const { status, body } = await appeler("POST", "/enrollments", {
+    student_id: 3,
+    course_id: 3,
+  });
+  assert.equal(status, 409);
+  assert.equal(body.message, "Cet étudiant est déjà inscrit à ce cours");
+});
+
+test("POST enrollment avec étudiant 999 -> 404", async () => {
+  const { status } = await appeler("POST", "/enrollments", {
+    student_id: 999,
+    course_id: 1,
+  });
+  assert.equal(status, 404);
+});
+
+test("POST enrollment avec cours 999 -> 404", async () => {
+  const { status } = await appeler("POST", "/enrollments", {
+    student_id: 1,
+    course_id: 999,
+  });
+  assert.equal(status, 404);
+});
+
+test("POST enrollment sans champs -> 422", async () => {
+  const { status, body } = await appeler("POST", "/enrollments", {});
+  assert.equal(status, 422);
+  assert.ok(body.errors.student_id && body.errors.course_id);
+});
+
+test("PATCH enrollment/2 complete -> completed", async () => {
+  const { status, body } = await appeler("PATCH", "/enrollments/2/complete");
+  assert.equal(status, 200);
+  assert.equal(body.data.status, "completed");
+});
+
+test("PATCH enrollment/999 complete -> 404", async () => {
+  const { status } = await appeler("PATCH", "/enrollments/999/complete");
+  assert.equal(status, 404);
+});
