@@ -2,8 +2,10 @@ import "dotenv/config";
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import crypto from "node:crypto";
 import app from "../src/app.js";
 import sequelize from "../src/config/database.js";
+import { Enrollment } from "../src/models/index.js";
 
 let server;
 let baseUrl;
@@ -88,6 +90,28 @@ async function appeler(methode, chemin, corps, avecToken = true) {
   });
   const texte = await res.text();
   return { status: res.status, body: texte ? JSON.parse(texte) : null };
+}
+
+// Envoie exactement la même chaîne JSON utilisée pour calculer la signature
+async function appelerWebhook(payloadTexte, signature) {
+  const headers = { "Content-Type": "application/json" };
+  if (signature) headers["X-Webhook-Signature"] = signature;
+
+  const res = await fetch(baseUrl + "/webhooks/payment", {
+    method: "POST",
+    headers,
+    body: payloadTexte,
+  });
+  const texte = await res.text();
+  return { status: res.status, body: texte ? JSON.parse(texte) : null };
+}
+
+function creerSignature(payloadTexte) {
+  const secret = process.env.WEBHOOK_SECRET || "secret_examen_2027";
+  return "sha256=" + crypto
+    .createHmac("sha256", secret)
+    .update(payloadTexte)
+    .digest("hex");
 }
 
 // ---------- Authentification ----------
@@ -500,4 +524,88 @@ test("Documentation -> endpoints IA présents", async () => {
   const spec = await res.json();
   assert.ok(spec.paths["/api/v1/courses/{id}/generate-description"]);
   assert.ok(spec.paths["/api/v1/courses/{id}/description"]);
+});
+
+// ---------- Webhook de paiement ----------
+test("Webhook paiement signé -> inscription 3 active et payée", async () => {
+  const payload = JSON.stringify({
+    event: "payment.succeeded",
+    data: {
+      enrollment_id: 3,
+      amount: 5000,
+      currency: "eur",
+      paid_at: "2026-12-15T10:00:00Z",
+    },
+  });
+
+  const signature = creerSignature(payload);
+  const reponse = await appelerWebhook(payload, signature);
+  assert.equal(reponse.status, 200);
+  assert.equal(reponse.body.success, true);
+  assert.equal(reponse.body.received, true);
+
+  const enrollment = await Enrollment.findByPk(3);
+  assert.equal(enrollment.payment_status, "paid");
+  assert.equal(enrollment.status, "active");
+});
+
+test("Webhook sans signature -> 401", async () => {
+  const payload = JSON.stringify({
+    event: "payment.succeeded",
+    data: { enrollment_id: 3 },
+  });
+  const reponse = await appelerWebhook(payload, null);
+  assert.equal(reponse.status, 401);
+  assert.equal(reponse.body.message, "Signature invalide");
+});
+
+test("Webhook avec signature incorrecte -> 401", async () => {
+  const payload = JSON.stringify({
+    event: "payment.succeeded",
+    data: { enrollment_id: 3 },
+  });
+  const reponse = await appelerWebhook(payload, "sha256=signature_incorrecte");
+  assert.equal(reponse.status, 401);
+  assert.equal(reponse.body.message, "Signature invalide");
+});
+
+test("Webhook avec inscription inexistante -> 404", async () => {
+  const payload = JSON.stringify({
+    event: "payment.succeeded",
+    data: { enrollment_id: 999 },
+  });
+  const signature = creerSignature(payload);
+  const reponse = await appelerWebhook(payload, signature);
+  assert.equal(reponse.status, 404);
+  assert.equal(reponse.body.message, "Inscription introuvable");
+});
+
+test("Webhook avec événement inconnu -> 200 sans modification", async () => {
+  const enrollmentAvant = await Enrollment.findByPk(2);
+  const statusAvant = enrollmentAvant.status;
+  const paiementAvant = enrollmentAvant.payment_status;
+
+  const payload = JSON.stringify({
+    event: "invoice.created",
+    data: { enrollment_id: 2 },
+  });
+  const signature = creerSignature(payload);
+  const reponse = await appelerWebhook(payload, signature);
+  assert.equal(reponse.status, 200);
+  assert.equal(reponse.body.received, true);
+  assert.equal(reponse.body.ignored, true);
+
+  const enrollmentApres = await Enrollment.findByPk(2);
+  assert.equal(enrollmentApres.status, statusAvant);
+  assert.equal(enrollmentApres.payment_status, paiementAvant);
+});
+
+test("Webhook avec JSON normal des autres routes reste valide", async () => {
+  const reponse = await appeler(
+    "POST",
+    "/auth/login",
+    { email: "admin@ecole.mg", password: "Password123!" },
+    false
+  );
+  assert.equal(reponse.status, 200);
 });
