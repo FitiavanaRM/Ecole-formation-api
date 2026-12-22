@@ -87,4 +87,4 @@ npm run test:api
 2. Importer `postman/env_dev_HerifitiavanaRotsyNomena.json`.
 3. Sélectionner l'environnement `Ecole Formation - Local`.
 4. Exécuter d'abord la requête de connexion pour enregistrer automatiquement le JWT dans `{{token}}`.
-5. Exécuter les dossiers dans l'ordre proposé : Authentification, Instructors, Students, Courses, Enrollments, IA, Webhooks.
+5. Exécuter les dossiers dans l'ordre proposé : Authentification, Instructors, Students, Courses, Enrollments, IA, Webhooks, puis Nettoyage.
