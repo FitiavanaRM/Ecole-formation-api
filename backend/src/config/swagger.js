@@ -14,6 +14,7 @@ const swaggerDefinition = {
     { name: "Students" },
     { name: "Courses" },
     { name: "Enrollments" },
+    { name: "Webhooks" },
   ],
   components: {
     securitySchemes: {
@@ -214,6 +215,43 @@ const swaggerDefinition = {
         responses: {
           200: { description: "Description disponible ou non disponible" },
           404: { description: "Cours introuvable" },
+        },
+      },
+    },
+    "/api/v1/webhooks/payment": {
+      post: {
+        tags: ["Webhooks"],
+        summary: "Recevoir une confirmation de paiement",
+        description: "Route publique protégée par une signature HMAC-SHA256 dans l'en-tête X-Webhook-Signature.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["event", "data"],
+                properties: {
+                  event: { type: "string", example: "payment.succeeded" },
+                  data: {
+                    type: "object",
+                    properties: {
+                      enrollment_id: { type: "integer", example: 3 },
+                      amount: { type: "number", example: 5000 },
+                      currency: { type: "string", example: "eur" },
+                      paid_at: { type: "string", example: "2026-12-15T10:00:00Z" },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Paiement reçu" },
+          400: { description: "Payload JSON ou enrollment_id invalide" },
+          401: { description: "Signature absente ou incorrecte" },
+          404: { description: "Inscription introuvable" },
+          500: { description: "Configuration du webhook manquante" },
         },
       },
     },

@@ -13,8 +13,16 @@ const openapiPath = path.join(__dirname, "..", "openapi.yaml");
 
 const app = express();
 
-// Permet de lire le JSON envoyé dans le corps des requêtes
-app.use(express.json());
+// Le vérificateur conserve le corps brut du webhook avant le parsing JSON
+app.use(
+  express.json({
+    verify: (req, res, rawBody) => {
+      if (req.originalUrl === "/api/v1/webhooks/payment") {
+        req.rawBody = rawBody;
+      }
+    },
+  })
+);
 
 // Route de test
 app.get("/", (req, res) => {

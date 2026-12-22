@@ -11,6 +11,7 @@ tags:
   - name: Students
   - name: Courses
   - name: Enrollments
+  - name: Webhooks
 
 paths:
   /api/v1/auth/login:
@@ -379,6 +380,49 @@ paths:
           description: Description disponible ou non disponible
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/v1/webhooks/payment:
+    post:
+      tags: [Webhooks]
+      summary: Recevoir une confirmation de paiement
+      description: Route publique protégée par une signature HMAC-SHA256 dans l'en-tête X-Webhook-Signature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event, data]
+              properties:
+                event:
+                  type: string
+                  example: payment.succeeded
+                data:
+                  type: object
+                  properties:
+                    enrollment_id:
+                      type: integer
+                      example: 3
+                    amount:
+                      type: number
+                      example: 5000
+                    currency:
+                      type: string
+                      example: eur
+                    paid_at:
+                      type: string
+                      example: "2026-12-15T10:00:00Z"
+      responses:
+        "200":
+          description: Paiement reçu
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /api/v1/enrollments:
     get:
