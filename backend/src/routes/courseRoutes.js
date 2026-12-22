@@ -5,6 +5,8 @@ import {
   getCourse,
   updateCourse,
   deleteCourse,
+  generateCourseDescriptionEndpoint,
+  getCourseDescription,
 } from "../controllers/courseController.js";
 import { authenticate } from "../middlewares/auth.js";
 import { validateBody } from "../middlewares/validate.js";
@@ -32,5 +34,11 @@ router.post("/", authenticate, validateBody(reglesCreation), createCourse);
 router.get("/:id", getCourse);
 router.put("/:id", authenticate, validateBody(reglesModification), updateCourse);
 router.delete("/:id", authenticate, deleteCourse);
+router.post(
+  "/:id/generate-description",
+  authenticate,
+  generateCourseDescriptionEndpoint
+);
+router.get("/:id/description", getCourseDescription);
 
 export default router;

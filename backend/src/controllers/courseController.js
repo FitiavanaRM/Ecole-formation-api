@@ -7,6 +7,10 @@ import {
   sendNoContent,
   sendError,
 } from "../utils/response.js";
+import {
+  generateCourseDescription,
+  AIConfigurationError,
+} from "../config/ai.js";
 
 // GET /api/v1/courses
 export async function getCourses(req, res, next) {
@@ -147,6 +151,76 @@ export async function deleteCourse(req, res, next) {
 
     await course.destroy();
     return sendNoContent(res);
+  } catch (error) {
+    next(error);
+  }
+}
+
+// POST /api/v1/courses/:id/generate-description
+export async function generateCourseDescriptionEndpoint(req, res, next) {
+  try {
+    const course = await Course.findByPk(req.params.id, {
+      include: [{ model: Instructor, as: "instructor" }],
+    });
+
+    if (!course) {
+      return sendError(res, 404, "Cours introuvable");
+    }
+
+    if (course.description && course.description.trim() !== "") {
+      return sendSuccess(
+        res,
+        { description: course.description },
+        "Description déjà disponible"
+      );
+    }
+
+    let description;
+    try {
+      description = await generateCourseDescription(course);
+    } catch (error) {
+      if (error instanceof AIConfigurationError) {
+        return sendError(
+          res,
+          503,
+          "Configuration IA manquante : vérifiez les variables OPENAI_API_KEY, OPENAI_BASE_URL et OPENAI_MODEL"
+        );
+      }
+      return sendError(res, 503, "Fournisseur IA indisponible");
+    }
+
+    await course.update({ description });
+    return sendSuccess(
+      res,
+      { description },
+      "Description générée avec succès"
+    );
+  } catch (error) {
+    next(error);
+  }
+}
+
+// GET /api/v1/courses/:id/description
+export async function getCourseDescription(req, res, next) {
+  try {
+    const course = await Course.findByPk(req.params.id);
+    if (!course) {
+      return sendError(res, 404, "Cours introuvable");
+    }
+
+    if (!course.description || course.description.trim() === "") {
+      return sendSuccess(
+        res,
+        { description: null, available: false },
+        "Description non disponible"
+      );
+    }
+
+    return sendSuccess(
+      res,
+      { description: course.description, available: true },
+      "Description du cours"
+    );
   } catch (error) {
     next(error);
   }
