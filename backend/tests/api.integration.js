@@ -340,3 +340,48 @@ test("PATCH enrollment/999 complete -> 404", async () => {
   const { status } = await appeler("PATCH", "/enrollments/999/complete");
   assert.equal(status, 404);
 });
+
+// ---------- Documentation Swagger ----------
+test("GET /api/docs -> 200", async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/api/docs`);
+  assert.equal(res.status, 200);
+});
+
+test("Page Swagger -> contient Swagger UI", async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/api/docs`);
+  const texte = await res.text();
+  assert.ok(texte.includes("Swagger UI"));
+});
+
+test("Documentation OpenAPI JSON -> accessible", async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/api/docs/openapi.json`);
+  assert.equal(res.status, 200);
+  const spec = await res.json();
+  assert.equal(spec.openapi, "3.0.3");
+});
+
+test("Documentation -> chemins des ressources principales", async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/api/docs/openapi.json`);
+  const spec = await res.json();
+  assert.ok(spec.paths["/api/v1/auth/login"]);
+  assert.ok(spec.paths["/api/v1/instructors"]);
+  assert.ok(spec.paths["/api/v1/students"]);
+  assert.ok(spec.paths["/api/v1/courses"]);
+  assert.ok(spec.paths["/api/v1/enrollments"]);
+});
+
+test("Documentation -> sécurité BearerAuth présente", async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/api/docs/openapi.json`);
+  const spec = await res.json();
+  assert.equal(spec.components.securitySchemes.BearerAuth.scheme, "bearer");
+});
+
+test("Documentation -> schémas obligatoires présents", async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/api/docs/openapi.json`);
+  const spec = await res.json();
+  assert.ok(spec.components.schemas.Student);
+  assert.ok(spec.components.schemas.Course);
+  assert.ok(spec.components.schemas.Instructor);
+  assert.ok(spec.components.schemas.Enrollment);
+  assert.ok(spec.components.schemas.ErrorResponse);
+});
