@@ -9,7 +9,8 @@
     "migrate": "node src/utils/migrate.js",
     "migrate:reset": "node src/utils/migrate.js --reset",
     "seed": "node seeders/seed.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:api": "npm run seed && node --test tests/api.integration.js"
   },
   "keywords": [],
   "author": "",
